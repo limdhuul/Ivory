@@ -14,8 +14,6 @@ app.UseHttpsRedirection();
 
 app.Use(async (context, next) =>
 {
-    await next();
-
     if (context.Request.Path.StartsWithSegments("/connect/token")) // TODO: adjust with effective token endpoint segments
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -27,6 +25,8 @@ app.Use(async (context, next) =>
     }
 
     context.Response.Headers.XContentTypeOptions = "nosniff";
+
+    await next();
 });
 
 
