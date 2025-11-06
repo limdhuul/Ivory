@@ -14,7 +14,7 @@ app.UseHttpsRedirection();
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/auth/token")) // TODO: adjust with effective token endpoint segments
+    if (context.Request.Path.StartsWithSegments("/auth/token"))
     {
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.Pragma = "no-cache";
