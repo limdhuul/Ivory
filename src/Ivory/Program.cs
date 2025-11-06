@@ -14,7 +14,7 @@ app.UseHttpsRedirection();
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/connect/token")) // TODO: adjust with effective token endpoint segments
+    if (context.Request.Path.StartsWithSegments("/auth/token")) // TODO: adjust with effective token endpoint segments
     {
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.Pragma = "no-cache";
@@ -30,8 +30,32 @@ app.Use(async (context, next) =>
 });
 
 
+var authGroup = app.MapGroup("/auth");
+authGroup.MapPost("/token", async (HttpContext context) =>
+{
+    try
+    {
+        var form = await context.Request.ReadFormAsync();
 
-app.MapGet("/hello", () => "Hello world!");
+        var grantType = form["grant_type"].ToString().Trim().ToLower();
+
+        if (string.IsNullOrWhiteSpace(grantType))
+            return Results.BadRequest(new { error = "invalid_request", error_description = "Missing 'grant_type' parameter." });
+
+        return grantType switch
+        {
+            _ => Results.BadRequest(new { error = "unsupported_grant_type", error_description = $"The grant_type '{grantType}' is not supported." })
+        };
+    }
+    catch
+    {
+        return Results.Problem(
+            detail: "An unexpected error occurred.",
+            statusCode: 500,
+            title: "server_error"
+        );
+    }
+});
 
 
 app.Run();
