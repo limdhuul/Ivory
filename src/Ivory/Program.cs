@@ -40,11 +40,12 @@ authGroup.MapPost("/token", async (HttpContext context) =>
         var grantType = form["grant_type"].ToString().Trim().ToLower();
 
         if (string.IsNullOrWhiteSpace(grantType))
-            return Results.BadRequest(new { error = "invalid_request", error_description = "Missing 'grant_type' parameter." });
+            return Results.BadRequest(OAuthError("invalid_request", "Missing 'grant_type' parameter."));
 
         return grantType switch
         {
             _ => Results.BadRequest(new { error = "unsupported_grant_type", error_description = $"The grant_type '{grantType}' is not supported." })
+            _ => Results.BadRequest(OAuthError("unsupported_grant_type", $"The grant_type '{grantType}' is not supported."))
         };
     }
     catch
@@ -59,3 +60,9 @@ authGroup.MapPost("/token", async (HttpContext context) =>
 
 
 app.Run();
+
+static object OAuthError(string code, string description) => new
+{
+    error = code,
+    error_description = description
+};
