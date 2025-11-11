@@ -28,9 +28,11 @@ public class AuthorizationCodeFlow
 
             // Then fails
             var error = result as AuthorizationCodeGrantResult.GrantError;
+            using var _ = Assert.Multiple();
             Assert.NotNull(error);
-            Assert.Equals(error.Code, "invalid_grant");
-            Assert.Equals(error.Description, "Authorization code is invalid or was never issued.");
+            await Assert.That(error.Code).IsEqualTo("invalid_grant");
+            await Assert.That(error.Description).IsEqualTo("Authorization code is invalid or was never issued.");
+        }
         }
     }
 }
