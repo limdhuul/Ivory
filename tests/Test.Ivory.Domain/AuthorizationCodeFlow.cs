@@ -133,18 +133,33 @@ public static class AuthorizationCodeFlow
                 await Assert.That(error.Description).IsEqualTo("Mismatched redirect URI.");
             }
         }
+
+        [Test]
+        internal async Task WhenPublicClientGrantRequestIsMissingVerifier()
+        {
+            Given(out var tokenAuth, out var validRequest);
+            var request = validRequest with { VerifierCode = null };
+
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            await Assert.That(error.Code).IsEqualTo("invalid_request");
+            await Assert.That(error.Description).IsEqualTo("Missing code_verifier parameter.");
+    }
     }
 
     private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
 
     private static void Given(
         out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest,
-        Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null)
+        Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null, Client[]? clientList = null)
     {
         var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
+        var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false)]);
         timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
-        tokenAuthority = new TokenAuthority(authCodeStore, timeProvider);
-        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", null);
+        tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);
+        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789");
 }
 }
 
@@ -153,4 +168,10 @@ internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> sou
     private readonly List<AuthorizationCode> _items = [.. source];
 
     public AuthorizationCode? Get(string code) => _items.FirstOrDefault(item => item.Code == code);
+}
+
+internal class InMemoryClientStore(IEnumerable<Client> source) : IClientStore
+{
+    private readonly List<Client> _items = [.. source];
+    public Client? Get(string id) => _items.FirstOrDefault(item => item.Id == id);
 }

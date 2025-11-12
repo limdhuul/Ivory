@@ -2,7 +2,7 @@
 
 namespace Ivory.Domain;
 
-public class TokenAuthority(IAuthorizationCodeStore authCodeStore, Func<DateTime> timeProvider)
+public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore clientStore, Func<DateTime> timeProvider)
 {
     private static int DefaultTimeToLiveInMinutes => 10;
 
@@ -26,6 +26,11 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, Func<DateTime
 
         if (!string.IsNullOrWhiteSpace(code.RedirectUri) && grantRequest.RedirectUri != code.RedirectUri)
             return Error("invalid_grant", "Mismatched redirect URI.");
+
+        var client = clientStore.Get(grantRequest.ClientId);
+
+        if (!client.IsConfidential && string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
+            return Error("invalid_request", "Missing code_verifier parameter.");
 
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
@@ -54,3 +59,11 @@ public interface IAuthorizationCodeStore
 }
 
 public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri);
+
+public interface IClientStore
+{
+
+    Client? Get(string id);
+}
+
+public record Client(string Id, bool IsConfidential);
