@@ -6,13 +6,23 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
 {
     private static int DefaultTimeToLiveInMinutes => 10;
 
-
     public async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
        AuthorizationCodeGrantRequest grantRequest)
     {
         if (grantRequest.GrantType != "authorization_code")
             throw new InvalidOperationException("Method must be invoked on grant with grant type 'authorization_code'.");
 
+        var codeError = ChallengeCode(grantRequest);
+        if (codeError != null) return codeError;
+
+        var clientError = ChallengeClient(grantRequest);
+        if (clientError != null) return clientError;
+
+        return new AuthorizationCodeGrantResult.TokenGrant();
+    }
+
+    private AuthorizationCodeGrantResult.GrantError? ChallengeCode(AuthorizationCodeGrantRequest grantRequest)
+    {
         var code = authCodeStore.Get(grantRequest.Code);
 
         if (code == null)
@@ -27,6 +37,11 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         if (!string.IsNullOrWhiteSpace(code.RedirectUri) && grantRequest.RedirectUri != code.RedirectUri)
             return Error("invalid_grant", "Mismatched redirect URI.");
 
+        return null;
+    }
+
+    private AuthorizationCodeGrantResult.GrantError? ChallengeClient(AuthorizationCodeGrantRequest grantRequest)
+    {
         var client = clientStore.Get(grantRequest.ClientId);
 
         if (client == null)
@@ -35,7 +50,7 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         if (!client.IsConfidential && string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
             return Error("invalid_request", "Missing code_verifier parameter.");
 
-        return new AuthorizationCodeGrantResult.TokenGrant();
+        return null;
     }
 
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
