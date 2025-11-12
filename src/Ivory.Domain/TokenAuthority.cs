@@ -29,6 +29,9 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
 
         var client = clientStore.Get(grantRequest.ClientId);
 
+        if (client == null)
+            return Error("invalid_client", "Client authentication failed or client not found.");
+
         if (!client.IsConfidential && string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
             return Error("invalid_request", "Missing code_verifier parameter.");
 
@@ -42,6 +45,7 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         return timeProvider() > code.CreatedAt.AddMinutes(DefaultTimeToLiveInMinutes);
     }
 }
+
 
 public record AuthorizationCodeGrantRequest(string GrantType, string Code, string? RedirectUri, string ClientId, string? VerifierCode);
 
@@ -60,9 +64,9 @@ public interface IAuthorizationCodeStore
 
 public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri);
 
+
 public interface IClientStore
 {
-
     Client? Get(string id);
 }
 

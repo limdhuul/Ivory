@@ -135,6 +135,19 @@ public static class AuthorizationCodeFlow
         }
 
         [Test]
+        internal async Task WhenClientIsNotFound()
+        {
+            Given(out var tokenAuth, out var validRequest, null, null, []);
+
+            var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest); // Valid request but missing client
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            await Assert.That(error.Code).IsEqualTo("invalid_client");
+            await Assert.That(error.Description).IsEqualTo("Client authentication failed or client not found.");
+        }
+
+        [Test]
         internal async Task WhenPublicClientGrantRequestIsMissingVerifier()
         {
             Given(out var tokenAuth, out var validRequest);
