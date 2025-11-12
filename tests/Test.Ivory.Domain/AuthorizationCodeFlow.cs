@@ -88,7 +88,7 @@ public static class AuthorizationCodeFlow
         internal async Task WhenMatchingAuthorizationCodeHasAlreadyBeenUsed()
         {
             var createdAt = DefaultTimestamp;
-            Given(out var tokenAuth, out var validRequest, () => createdAt.AddMinutes(2), [new AuthorizationCode("123", createdAt, true, "456", null)]);
+            Given(out var tokenAuth, out var validRequest, () => createdAt.AddMinutes(2), [new AuthorizationCode("123", createdAt, true, "456", null, null)]);
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
@@ -143,6 +143,7 @@ public static class AuthorizationCodeFlow
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
+            using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_client");
             await Assert.That(error.Description).IsEqualTo("Client authentication failed or client not found.");
         }
@@ -157,9 +158,25 @@ public static class AuthorizationCodeFlow
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
+            using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_request");
             await Assert.That(error.Description).IsEqualTo("Missing code_verifier parameter.");
     }
+
+        [Test]
+        internal async Task WhenGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
+        {
+            Given(out var tokenAuth, out var validRequest);
+            var request = validRequest with { VerifierCode = "157" };
+
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            using var _ = Assert.Multiple();
+            await Assert.That(error.Code).IsEqualTo("invalid_grant");
+            await Assert.That(error.Description).IsEqualTo("PKCE verification failed: code_verifier does not match code_challenge.");
+        }
     }
 
     private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
@@ -168,7 +185,7 @@ public static class AuthorizationCodeFlow
         out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest,
         Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null, Client[]? clientList = null)
     {
-        var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
+        var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", "789")]);
         var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false)]);
         timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
         tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);

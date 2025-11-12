@@ -12,22 +12,24 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         if (grantRequest.GrantType != "authorization_code")
             throw new InvalidOperationException("Method must be invoked on grant with grant type 'authorization_code'.");
 
-        var codeError = ChallengeCode(grantRequest);
+        var code = authCodeStore.Get(grantRequest.Code);
+        if (code == null)
+            return Error("invalid_grant", "Authorization code is invalid or was never issued.");
+
+        var codeError = ChallengeCode(grantRequest, code);
         if (codeError != null) return codeError;
 
         var clientError = ChallengeClient(grantRequest);
         if (clientError != null) return clientError;
 
+        if (code.VerifierCode != null && grantRequest.VerifierCode != code.VerifierCode)
+            return Error("invalid_grant", "PKCE verification failed: code_verifier does not match code_challenge.");
+
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
 
-    private AuthorizationCodeGrantResult.GrantError? ChallengeCode(AuthorizationCodeGrantRequest grantRequest)
+    private AuthorizationCodeGrantResult.GrantError? ChallengeCode(AuthorizationCodeGrantRequest grantRequest, AuthorizationCode code)
     {
-        var code = authCodeStore.Get(grantRequest.Code);
-
-        if (code == null)
-            return Error("invalid_grant", "Authorization code is invalid or was never issued.");
-
         if (IsExpired(code, timeProvider) || code.Consumed)
             return Error("invalid_grant", "The authorization code has expired or has already been used.");
 
@@ -77,7 +79,7 @@ public interface IAuthorizationCodeStore
     AuthorizationCode? Get(string code);
 }
 
-public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri);
+public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri, string? VerifierCode);
 
 
 public interface IClientStore
