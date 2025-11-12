@@ -49,8 +49,14 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         if (client == null)
             return Error("invalid_client", "Client authentication failed or client not found.");
 
-        if (!client.IsConfidential && string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
-            return Error("invalid_request", "Missing code_verifier parameter.");
+        if (!client.IsConfidential)
+        {
+            if (grantRequest.ClientSecret != null)
+                return Error("unauthorized_client", "Public clients must not use client_secret for authentication.");
+
+            if (string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
+                return Error("invalid_request", "Missing code_verifier parameter.");
+        }
 
         return null;
     }
@@ -64,7 +70,7 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
 }
 
 
-public record AuthorizationCodeGrantRequest(string GrantType, string Code, string? RedirectUri, string ClientId, string? VerifierCode);
+public record AuthorizationCodeGrantRequest(string GrantType, string Code, string? RedirectUri, string ClientId, string? VerifierCode, string? ClientSecret);
 
 public abstract record AuthorizationCodeGrantResult
 {

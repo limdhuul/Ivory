@@ -164,6 +164,21 @@ public static class AuthorizationCodeFlow
     }
 
         [Test]
+        internal async Task WhenPublicClientGrantRequestContainsAClientSecret()
+        {
+            Given(out var tokenAuth, out var validRequest);
+            var request = validRequest with { ClientSecret = "268" };
+
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            using var _ = Assert.Multiple();
+            await Assert.That(error.Code).IsEqualTo("unauthorized_client");
+            await Assert.That(error.Description).IsEqualTo("Public clients must not use client_secret for authentication.");
+        }
+
+        [Test]
         internal async Task WhenGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
             Given(out var tokenAuth, out var validRequest);
@@ -189,7 +204,7 @@ public static class AuthorizationCodeFlow
         var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false)]);
         timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
         tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);
-        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789");
+        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789", null);
 }
 }
 
