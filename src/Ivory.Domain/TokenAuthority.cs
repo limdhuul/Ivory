@@ -11,16 +11,18 @@ public class TokenAuthority
         var code = store.Get(grant.Code);
 
         if (code == null)
-            return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "Authorization code is invalid or was never issued.");
+            return Error("invalid_grant", "Authorization code is invalid or was never issued.");
 
         if (IsExpired(code, timeProvider) || code.Consumed)
-            return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "The authorization code has expired or has already been used.");
+            return Error("invalid_grant", "The authorization code has expired or has already been used.");
 
         if (grant.ClientId != code.ClientId)
-            return new AuthorizationCodeGrantResult.GrantError("invalid_client", "Client authentication failed due to unknown client or invalid credentials.");
+            return Error("invalid_client", "Client authentication failed due to unknown client or invalid credentials.");
 
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
+
+    private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
 
     private static bool IsExpired(AuthorizationCode code, Func<DateTime> timeProvider)
     {
