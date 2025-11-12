@@ -4,6 +4,21 @@ namespace Test.Ivory.Domain;
 
 public static class AuthorizationCodeFlow
 {
+    public class Throws
+    {
+        [Test]
+        internal async Task WhenTokenAuthorityIsInvokedWithInvalidGrantType()
+        {
+            Given(out var tokenAuth, out var grantRequest);
+            var request = grantRequest with { GrantType = "not_authorization_code" };
+
+            using var _ = Assert.Multiple();
+            var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(request)).Throws<InvalidOperationException>();
+            Assert.NotNull(exception);
+            await Assert.That(exception.Message).IsEqualTo("Method must be invoked on grant with grant type 'authorization_code'.");
+        }
+    }
+
     public class Should
     {
         //| Field             | Description                                                                 |

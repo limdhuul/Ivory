@@ -10,6 +10,9 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, Func<DateTime
     public async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
        AuthorizationCodeGrantRequest grantRequest)
     {
+        if (grantRequest.GrantType != "authorization_code")
+            throw new InvalidOperationException("Method must be invoked on grant with grant type 'authorization_code'.");
+
         var code = authCodeStore.Get(grantRequest.Code);
 
         if (code == null)
