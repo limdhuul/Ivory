@@ -20,19 +20,37 @@ public class AuthorizationCodeFlow
         [Test]
         internal async Task WhenCodeDoesNotMatchASuccessfulAuthorizationRequest()
         {
-            // Given
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
+            var codeStore = new InMemoryAuthorizationCodeStore([]);
 
-            // When called
-            var result = await TokenIssuer.GrantAuthorizationCodeToken(grant);
+            var result = await TokenIssuer.GrantAuthorizationCodeToken(grant, codeStore);
 
-            // Then fails
             var error = result as AuthorizationCodeGrantResult.GrantError;
             using var _ = Assert.Multiple();
             Assert.NotNull(error);
             await Assert.That(error.Code).IsEqualTo("invalid_grant");
             await Assert.That(error.Description).IsEqualTo("Authorization code is invalid or was never issued.");
         }
+
+        [Test]
+        internal async Task WhenMatchingAuthorizationCodeHasExpired()
+        {
+            AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123")]);
+
+            var result = await TokenIssuer.GrantAuthorizationCodeToken(grant, codeStore);
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            await Assert.That(error.Code).IsEqualTo("invalid_grant");
+            await Assert.That(error.Description).IsEqualTo("The authorization code has expired or has already been used.");
         }
     }
+}
+
+internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> source) : IAuthorizationCodeStore
+{
+    private readonly List<AuthorizationCode> _items = source.ToList();
+
+    public AuthorizationCode? Get(string code) => _items.FirstOrDefault(item => item.Code == code);
 }
