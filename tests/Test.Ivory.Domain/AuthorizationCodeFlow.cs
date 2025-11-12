@@ -18,9 +18,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task ReturnATokenGrant()
         {
-            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
+            Given(out var tokenAuth, out var grantRequest);
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grantRequest, authCodeStore, () => validCheckedOn);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(grantRequest);
 
             var tokenGrant = result as AuthorizationCodeGrantResult.TokenGrant;
             Assert.NotNull(tokenGrant);
@@ -43,10 +43,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenCodeDoesNotMatchASuccessfulAuthorizationRequest()
         {
-            Given(out var authCodeStore, out var validRequest, out DateTime validCheckedOn);
+            Given(out var tokenAuth, out var validRequest);
             var grant = validRequest with { Code = "789" };
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, authCodeStore, () => validCheckedOn);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -90,10 +90,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIdInRequestDoesNotMatchClientIdInAuthorization()
         {
-            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
-            var grant = grantRequest with { ClientId = "789" };
+            Given(out var tokenAuth, out var validRequest);
+            var grant = validRequest with { ClientId = "789" };
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, authCodeStore, () => validCheckedOn);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -106,14 +106,14 @@ public static class AuthorizationCodeFlow
         internal async Task WhenRedirectUriInRequestDoesNotMatchRedirectUriInAuthorization()
         {
             string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
-            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
+            Given(out var tokenAuth, out var validRequest);
 
             using var _ = Assert.Multiple();
             foreach (var uri in uriCollection)
             {
-                AuthorizationCodeGrantRequest grant = grantRequest with { RedirectUri = uri };
+                AuthorizationCodeGrantRequest grant = validRequest with { RedirectUri = uri };
 
-                var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, authCodeStore, () => validCheckedOn);
+                var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
 
                 var error = result as AuthorizationCodeGrantResult.GrantError;
                 Assert.NotNull(error);
@@ -131,6 +131,13 @@ public static class AuthorizationCodeFlow
         validRequest = new("authorization_code", "123", "domain.tld/Home", "456", null);
         validCheckedOn = DefaultTimestamp.AddMinutes(2);
     }
+
+    private static void Given(out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest)
+    {
+        var authCodeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
+        tokenAuthority = new TokenAuthority(authCodeStore, () => DefaultTimestamp.AddMinutes(2));
+        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", null);
+}
 }
 
 internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> source) : IAuthorizationCodeStore

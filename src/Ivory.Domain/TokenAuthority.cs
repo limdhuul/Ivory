@@ -1,14 +1,16 @@
-﻿namespace Ivory.Domain;
+﻿using System;
 
-public class TokenAuthority
+namespace Ivory.Domain;
+
+public class TokenAuthority(IAuthorizationCodeStore authCodeStore, Func<DateTime> timeProvider)
 {
     private static int DefaultTimeToLiveInMinutes => 10;
-    public static async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
-        AuthorizationCodeGrantRequest grant,
-        IAuthorizationCodeStore store,
-        Func<DateTime> timeProvider)
+
+
+    public async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
+       AuthorizationCodeGrantRequest grantRequest)
     {
-        var code = store.Get(grant.Code);
+        var code = authCodeStore.Get(grantRequest.Code);
 
         if (code == null)
             return Error("invalid_grant", "Authorization code is invalid or was never issued.");
@@ -16,14 +18,19 @@ public class TokenAuthority
         if (IsExpired(code, timeProvider) || code.Consumed)
             return Error("invalid_grant", "The authorization code has expired or has already been used.");
 
-        if (grant.ClientId != code.ClientId)
+        if (grantRequest.ClientId != code.ClientId)
             return Error("invalid_client", "Client authentication failed due to unknown client or invalid credentials.");
 
-        if (!string.IsNullOrWhiteSpace(code.RedirectUri) && grant.RedirectUri != code.RedirectUri)
+        if (!string.IsNullOrWhiteSpace(code.RedirectUri) && grantRequest.RedirectUri != code.RedirectUri)
             return Error("invalid_grant", "Mismatched redirect URI.");
 
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
+
+    public static Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
+        AuthorizationCodeGrantRequest grant,
+        IAuthorizationCodeStore store,
+        Func<DateTime> timeProvider) => new TokenAuthority(store, timeProvider).GrantAuthorizationCodeToken(grant);
 
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
 
