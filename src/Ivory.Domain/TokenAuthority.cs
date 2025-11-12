@@ -2,14 +2,26 @@
 
 public class TokenAuthority
 {
-    public static async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(AuthorizationCodeGrantRequest grant, IAuthorizationCodeStore store)
+    private static int DefaultTimeToLiveInMinutes => 10;
+    public static async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
+        AuthorizationCodeGrantRequest grant,
+        IAuthorizationCodeStore store,
+        Func<DateTime> timeProvider)
     {
         var code = store.Get(grant.Code);
 
         if (code == null)
             return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "Authorization code is invalid or was never issued.");
 
-        return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "The authorization code has expired or has already been used.");
+        if (IsExpired(code, timeProvider))
+            return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "The authorization code has expired or has already been used.");
+
+        return new AuthorizationCodeGrantResult.TokenGrant();
+    }
+
+    private static bool IsExpired(AuthorizationCode code, Func<DateTime> timeProvider)
+    {
+        return timeProvider() > code.CreatedAt.AddMinutes(DefaultTimeToLiveInMinutes);
     }
 }
 
@@ -28,4 +40,4 @@ public interface IAuthorizationCodeStore
     AuthorizationCode? Get(string code);
 }
 
-public record AuthorizationCode(string Code);
+public record AuthorizationCode(string Code, DateTime CreatedAt);

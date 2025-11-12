@@ -2,8 +2,34 @@
 
 namespace Test.Ivory.Domain;
 
-public class AuthorizationCodeFlow
+public static class AuthorizationCodeFlow
 {
+    public class Should
+    {
+        //| Field             | Description                                                                 |
+        //|------------------|-----------------------------------------------------------------------------|
+        //| `access_token`    | The OAuth 2.0 access token                                                  |
+        //| `token_type`      | Usually `Bearer`                                                            |
+        //| `expires_in`      | Lifetime of the access token in seconds                                    |
+        //| `refresh_token`   | Optional; used to obtain new access tokens                                 |
+        //| `id_token`        | The OpenID Connect ID token(JWT) containing user identity claims          |
+        //| `scope`           | Optional; scopes granted by the authorization server                       |
+
+        [Test]
+        internal async Task ReturnATokenGrant()
+        {
+            AuthorizationCodeGrantRequest grantRequest = new("authorization_code", "123", null, "456", null);
+            var createdAt = DefaultTimestamp;
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt)]);
+            var checkedOn = createdAt.AddMinutes(2);
+
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grantRequest, codeStore, () => checkedOn);
+
+            var tokenGrant = result as AuthorizationCodeGrantResult.TokenGrant;
+            Assert.NotNull(tokenGrant);
+        }
+    }
+
     public class Fails
     {
         /*
@@ -23,11 +49,12 @@ public class AuthorizationCodeFlow
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var codeStore = new InMemoryAuthorizationCodeStore([]);
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore);
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => DefaultTimestamp.AddMinutes(2));
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             using var _ = Assert.Multiple();
             Assert.NotNull(error);
+            using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_grant");
             await Assert.That(error.Description).IsEqualTo("Authorization code is invalid or was never issued.");
         }
@@ -36,16 +63,21 @@ public class AuthorizationCodeFlow
         internal async Task WhenMatchingAuthorizationCodeHasExpired()
         {
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123")]);
+            var createdAt = DefaultTimestamp;
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt)]);
+            var checkedOn = createdAt.AddMinutes(11);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
+            using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_grant");
             await Assert.That(error.Description).IsEqualTo("The authorization code has expired or has already been used.");
         }
     }
+
+    private readonly static DateTime DefaultTimestamp = new DateTime(2025, 12, 13, 14, 15, 16, 178);
 }
 
 internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> source) : IAuthorizationCodeStore
