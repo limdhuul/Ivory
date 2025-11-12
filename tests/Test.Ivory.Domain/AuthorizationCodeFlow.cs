@@ -58,10 +58,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasExpired()
         {
-            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
-            var checkedOn = validCheckedOn.AddMinutes(10);
+            Given(out var tokenAuth, out var validRequest, () => DefaultTimestamp.AddMinutes(12));
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grantRequest, authCodeStore, () => checkedOn);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -125,17 +124,11 @@ public static class AuthorizationCodeFlow
 
     private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
 
-    private static void Given(out InMemoryAuthorizationCodeStore authCodeStore, out AuthorizationCodeGrantRequest validRequest, out DateTime validCheckedOn)
-    {
-        authCodeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
-        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", null);
-        validCheckedOn = DefaultTimestamp.AddMinutes(2);
-    }
-
-    private static void Given(out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest)
+    private static void Given(out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest, Func<DateTime>? timeProvider = null)
     {
         var authCodeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
-        tokenAuthority = new TokenAuthority(authCodeStore, () => DefaultTimestamp.AddMinutes(2));
+        timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
+        tokenAuthority = new TokenAuthority(authCodeStore, timeProvider);
         validRequest = new("authorization_code", "123", "domain.tld/Home", "456", null);
 }
 }
