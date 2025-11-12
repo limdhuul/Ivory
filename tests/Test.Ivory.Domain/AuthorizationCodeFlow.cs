@@ -72,12 +72,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasAlreadyBeenUsed()
         {
-            AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, true, "456", null)]);
-            var checkedOn = createdAt.AddMinutes(2);
+            Given(out var tokenAuth, out var validRequest, () => createdAt.AddMinutes(2), [new AuthorizationCode("123", createdAt, true, "456", null)]);
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -124,9 +122,11 @@ public static class AuthorizationCodeFlow
 
     private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
 
-    private static void Given(out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest, Func<DateTime>? timeProvider = null)
+    private static void Given(
+        out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest,
+        Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null)
     {
-        var authCodeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
+        var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home")]);
         timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
         tokenAuthority = new TokenAuthority(authCodeStore, timeProvider);
         validRequest = new("authorization_code", "123", "domain.tld/Home", "456", null);

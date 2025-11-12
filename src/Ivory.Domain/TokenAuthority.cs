@@ -27,11 +27,6 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, Func<DateTime
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
 
-    public static Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
-        AuthorizationCodeGrantRequest grant,
-        IAuthorizationCodeStore store,
-        Func<DateTime> timeProvider) => new TokenAuthority(store, timeProvider).GrantAuthorizationCodeToken(grant);
-
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
 
     private static bool IsExpired(AuthorizationCode code, Func<DateTime> timeProvider)
