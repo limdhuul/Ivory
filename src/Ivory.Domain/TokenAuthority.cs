@@ -16,6 +16,9 @@ public class TokenAuthority
         if (IsExpired(code, timeProvider) || code.Consumed)
             return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "The authorization code has expired or has already been used.");
 
+        if (grant.ClientId != code.ClientId)
+            return new AuthorizationCodeGrantResult.GrantError("invalid_client", "Client authentication failed due to unknown client or invalid credentials.");
+
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
 
@@ -40,4 +43,4 @@ public interface IAuthorizationCodeStore
     AuthorizationCode? Get(string code);
 }
 
-public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed);
+public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId);
