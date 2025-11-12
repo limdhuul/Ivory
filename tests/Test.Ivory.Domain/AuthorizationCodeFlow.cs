@@ -23,7 +23,7 @@ public class AuthorizationCodeFlow
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var codeStore = new InMemoryAuthorizationCodeStore([]);
 
-            var result = await TokenIssuer.GrantAuthorizationCodeToken(grant, codeStore);
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             using var _ = Assert.Multiple();
@@ -38,7 +38,7 @@ public class AuthorizationCodeFlow
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123")]);
 
-            var result = await TokenIssuer.GrantAuthorizationCodeToken(grant, codeStore);
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);

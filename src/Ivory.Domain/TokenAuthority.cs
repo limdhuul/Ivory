@@ -1,6 +1,6 @@
 ﻿namespace Ivory.Domain;
 
-public class TokenIssuer
+public class TokenAuthority
 {
     public static async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(AuthorizationCodeGrantRequest grant, IAuthorizationCodeStore store)
     {
