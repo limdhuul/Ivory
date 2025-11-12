@@ -179,6 +179,21 @@ public static class AuthorizationCodeFlow
         }
 
         [Test]
+        internal async Task WhenPublicClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
+        {
+            Given(out var tokenAuth, out var validRequest);
+            var request = validRequest with { VerifierCode = "157" };
+
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            using var _ = Assert.Multiple();
+            await Assert.That(error.Code).IsEqualTo("invalid_grant");
+            await Assert.That(error.Description).IsEqualTo("PKCE verification failed: code_verifier does not match code_challenge.");
+        }
+
+        [Test]
         internal async Task WhenConfidentialClientGrantRequestDoesNotMatchClientSecret()
         {
             Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
@@ -200,10 +215,10 @@ public static class AuthorizationCodeFlow
         }
 
         [Test]
-        internal async Task WhenGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
+        internal async Task WhenConfidentialClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var request = validRequest with { VerifierCode = "157" };
+            Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
+            var request = validRequest with { VerifierCode = "157", ClientSecret = "789" };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
