@@ -179,6 +179,27 @@ public static class AuthorizationCodeFlow
         }
 
         [Test]
+        internal async Task WhenConfidentialClientGrantRequestDoesNotMatchClientSecret()
+        {
+            Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
+
+            string?[] secrets = [null, "268"];
+
+            using var _ = Assert.Multiple();
+            foreach (var secret in secrets)
+            {
+                var request = validRequest with { ClientSecret = secret };
+
+                var result = await tokenAuth.GrantAuthorizationCodeToken(request);
+
+                var error = result as AuthorizationCodeGrantResult.GrantError;
+                Assert.NotNull(error);
+                await Assert.That(error.Code).IsEqualTo("invalid_client");
+                await Assert.That(error.Description).IsEqualTo("Client authentication failed: invalid client credentials.");
+            }
+        }
+
+        [Test]
         internal async Task WhenGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
             Given(out var tokenAuth, out var validRequest);
@@ -201,7 +222,7 @@ public static class AuthorizationCodeFlow
         Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null, Client[]? clientList = null)
     {
         var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", "789")]);
-        var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false)]);
+        var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false, "789")]);
         timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
         tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);
         validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789", null);

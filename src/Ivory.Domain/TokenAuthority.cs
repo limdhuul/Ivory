@@ -49,7 +49,12 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         if (client == null)
             return Error("invalid_client", "Client authentication failed or client not found.");
 
-        if (!client.IsConfidential)
+        if (client.IsConfidential)
+        {
+            if (grantRequest.ClientSecret != client.Secret)
+                return Error("invalid_client", "Client authentication failed: invalid client credentials.");
+        }
+        else
         {
             if (grantRequest.ClientSecret != null)
                 return Error("unauthorized_client", "Public clients must not use client_secret for authentication.");
@@ -93,4 +98,4 @@ public interface IClientStore
     Client? Get(string id);
 }
 
-public record Client(string Id, bool IsConfidential);
+public record Client(string Id, bool IsConfidential, string? Secret);
