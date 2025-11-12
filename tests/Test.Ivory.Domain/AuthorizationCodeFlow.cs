@@ -20,7 +20,7 @@ public static class AuthorizationCodeFlow
         {
             AuthorizationCodeGrantRequest grantRequest = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt)]);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false)]);
             var checkedOn = createdAt.AddMinutes(2);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grantRequest, codeStore, () => checkedOn);
@@ -63,8 +63,25 @@ public static class AuthorizationCodeFlow
         {
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt)]);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false)]);
             var checkedOn = createdAt.AddMinutes(11);
+
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
+
+            var error = result as AuthorizationCodeGrantResult.GrantError;
+            Assert.NotNull(error);
+            using var _ = Assert.Multiple();
+            await Assert.That(error.Code).IsEqualTo("invalid_grant");
+            await Assert.That(error.Description).IsEqualTo("The authorization code has expired or has already been used.");
+        }
+
+        [Test]
+        internal async Task WhenMatchingAuthorizationCodeHasAlreadyBeenUsed()
+        {
+            AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
+            var createdAt = DefaultTimestamp;
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, true)]);
+            var checkedOn = createdAt.AddMinutes(2);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
 

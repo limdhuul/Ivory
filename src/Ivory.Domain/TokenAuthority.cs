@@ -13,7 +13,7 @@ public class TokenAuthority
         if (code == null)
             return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "Authorization code is invalid or was never issued.");
 
-        if (IsExpired(code, timeProvider))
+        if (IsExpired(code, timeProvider) || code.Consumed)
             return new AuthorizationCodeGrantResult.GrantError("invalid_grant", "The authorization code has expired or has already been used.");
 
         return new AuthorizationCodeGrantResult.TokenGrant();
@@ -40,4 +40,4 @@ public interface IAuthorizationCodeStore
     AuthorizationCode? Get(string code);
 }
 
-public record AuthorizationCode(string Code, DateTime CreatedAt);
+public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed);
