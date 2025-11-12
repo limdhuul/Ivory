@@ -43,10 +43,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenCodeDoesNotMatchASuccessfulAuthorizationRequest()
         {
-            AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
-            var codeStore = new InMemoryAuthorizationCodeStore([]);
+            Given(out var authCodeStore, out var validRequest, out DateTime validCheckedOn);
+            var grant = validRequest with { Code = "789" };
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => DefaultTimestamp.AddMinutes(2));
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, authCodeStore, () => validCheckedOn);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -58,12 +58,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasExpired()
         {
-            AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
-            var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456", null)]);
-            var checkedOn = createdAt.AddMinutes(11);
+            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
+            var checkedOn = validCheckedOn.AddMinutes(10);
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grantRequest, authCodeStore, () => checkedOn);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -92,12 +90,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIdInRequestDoesNotMatchClientIdInAuthorization()
         {
-            AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
-            var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "789", null)]);
-            var checkedOn = createdAt.AddMinutes(2);
+            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
+            var grant = grantRequest with { ClientId = "789" };
 
-            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
+            var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, authCodeStore, () => validCheckedOn);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -110,16 +106,14 @@ public static class AuthorizationCodeFlow
         internal async Task WhenRedirectUriInRequestDoesNotMatchRedirectUriInAuthorization()
         {
             string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
-            var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456", "domain.tld/Home")]);
-            var checkedOn = createdAt.AddMinutes(2);
+            Given(out var authCodeStore, out var grantRequest, out DateTime validCheckedOn);
 
             using var _ = Assert.Multiple();
             foreach (var uri in uriCollection)
             {
-                AuthorizationCodeGrantRequest grant = new("authorization_code", "123", uri, "456", null);
+                AuthorizationCodeGrantRequest grant = grantRequest with { RedirectUri = uri };
 
-                var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
+                var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, authCodeStore, () => validCheckedOn);
 
                 var error = result as AuthorizationCodeGrantResult.GrantError;
                 Assert.NotNull(error);
