@@ -20,7 +20,7 @@ public static class AuthorizationCodeFlow
         {
             AuthorizationCodeGrantRequest grantRequest = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456")]);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456", null)]);
             var checkedOn = createdAt.AddMinutes(2);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grantRequest, codeStore, () => checkedOn);
@@ -39,7 +39,7 @@ public static class AuthorizationCodeFlow
         //| **Matching `client_id`** | The `client_id` in the token request must match the one used during authorization. |
         //| **Matching `redirect_uri`** | If `redirect_uri` was included in the authorization request, it must be included and match exactly in the token request. |
         //| **Valid client authentication** | Confidential clients must authenticate using `client_secret`, while public clients must use PKCE(`code_verifier`). |
-        //| ** Matching `code_verifier`** | If PKCE was used, the `code_verifier` must match the `code_challenge` from the authorization request. |
+        //| **Matching `code_verifier`** | If PKCE was used, the `code_verifier` must match the `code_challenge` from the authorization request. |
         //| **Correct grant type** | The `grant_type` must be `authorization_code`. |
         //| **Authorization code not reused** | The code must be used only once.Replay attempts must be rejected. |
 
@@ -63,7 +63,7 @@ public static class AuthorizationCodeFlow
         {
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456")]);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456", null)]);
             var checkedOn = createdAt.AddMinutes(11);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
@@ -80,7 +80,7 @@ public static class AuthorizationCodeFlow
         {
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, true, "456")]);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, true, "456", null)]);
             var checkedOn = createdAt.AddMinutes(2);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
@@ -97,7 +97,7 @@ public static class AuthorizationCodeFlow
         {
             AuthorizationCodeGrantRequest grant = new("authorization_code", "123", null, "456", null);
             var createdAt = DefaultTimestamp;
-            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "789")]);
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "789", null)]);
             var checkedOn = createdAt.AddMinutes(2);
 
             var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
@@ -107,6 +107,28 @@ public static class AuthorizationCodeFlow
             using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_client");
             await Assert.That(error.Description).IsEqualTo("Client authentication failed due to unknown client or invalid credentials.");
+        }
+
+        [Test]
+        internal async Task WhenRedirectUriInRequestDoesNotMatchRedirectUriInAuthorization()
+        {
+            string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
+            var createdAt = DefaultTimestamp;
+            var codeStore = new InMemoryAuthorizationCodeStore([new AuthorizationCode("123", createdAt, false, "456", "domain.tld/Home")]);
+            var checkedOn = createdAt.AddMinutes(2);
+
+            using var _ = Assert.Multiple();
+            foreach (var uri in uriCollection)
+            {
+                AuthorizationCodeGrantRequest grant = new("authorization_code", "123", uri, "456", null);
+
+                var result = await TokenAuthority.GrantAuthorizationCodeToken(grant, codeStore, () => checkedOn);
+
+                var error = result as AuthorizationCodeGrantResult.GrantError;
+                Assert.NotNull(error);
+                await Assert.That(error.Code).IsEqualTo("invalid_grant");
+                await Assert.That(error.Description).IsEqualTo("Mismatched redirect URI.");
+            }
         }
     }
 

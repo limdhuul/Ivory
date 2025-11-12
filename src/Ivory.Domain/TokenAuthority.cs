@@ -19,6 +19,9 @@ public class TokenAuthority
         if (grant.ClientId != code.ClientId)
             return Error("invalid_client", "Client authentication failed due to unknown client or invalid credentials.");
 
+        if (!string.IsNullOrWhiteSpace(code.RedirectUri) && grant.RedirectUri != code.RedirectUri)
+            return Error("invalid_grant", "Mismatched redirect URI.");
+
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
 
@@ -45,4 +48,4 @@ public interface IAuthorizationCodeStore
     AuthorizationCode? Get(string code);
 }
 
-public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId);
+public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri);
