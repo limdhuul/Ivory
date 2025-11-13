@@ -22,9 +22,6 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         var clientError = ChallengeClient(grantRequest, code);
         if (clientError != null) return clientError;
 
-        if (code.VerifierCode != null && grantRequest.VerifierCode != code.VerifierCode)
-            return Error("invalid_grant", "PKCE verification failed: code_verifier does not match code_challenge.");
-
         return new AuthorizationCodeGrantResult.TokenGrant();
     }
 
@@ -53,6 +50,9 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         {
             if (grantRequest.ClientSecret != client.Secret)
                 return Error("invalid_client", "Client authentication failed: invalid client credentials.");
+
+            if (code.VerifierCode != null && grantRequest.VerifierCode != code.VerifierCode)
+                return Error("invalid_grant", "PKCE verification failed: code_verifier does not match code_challenge.");
         }
         else
         {
@@ -64,6 +64,9 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
 
             if (string.IsNullOrEmpty(code.VerifierCode))
                 throw new InvalidOperationException("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
+
+            if (grantRequest.VerifierCode != code.VerifierCode)
+                return Error("invalid_grant", "PKCE verification failed: code_verifier does not match code_challenge.");
         }
 
         return null;
