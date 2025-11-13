@@ -123,7 +123,6 @@ public static class AuthorizationCodeFlow
         {
             var context = TestContext
                 .CreateBuilder(TestContext.DefaultAdvance)
-
                 .WithConsumedPublicClientCode()
                 .Build();
             var tokenAuth = context.TokenAuthority;
@@ -183,7 +182,6 @@ public static class AuthorizationCodeFlow
         {
             var context = TestContext
                 .CreateBuilder(TestContext.DefaultAdvance)
-
                 .WithClientList([])
                 .Build();
             var tokenAuth = context.TokenAuthority;
