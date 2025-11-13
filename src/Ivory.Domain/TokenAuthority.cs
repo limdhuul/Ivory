@@ -14,13 +14,14 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
             throw new InvalidOperationException("Method must be invoked on grant with grant type 'authorization_code'.");
 
         var codeResult = _authorizationCodeManager.ChallengeCode(grantRequest);
-        if (codeResult is AuthorizationCodeChallengeResult.Failure failure)
-            return Error(failure.Code, failure.Description);
+        if (codeResult is AuthorizationCodeChallengeResult.Failure codeFailure)
+            return Error(codeFailure.Code, codeFailure.Description);
 
         var code = ((AuthorizationCodeChallengeResult.Success)codeResult).Code;
 
-        var clientError = _clientManager.ChallengeClient(grantRequest, code);
-        if (clientError != null) return clientError;
+        var clientResult = _clientManager.ChallengeClient(grantRequest, code);
+        if (clientResult is ClientChallengeResult.Failure clientFailure)
+            return Error(clientFailure.Code, clientFailure.Description);
 
         return new AuthorizationCodeGrantResult.TokenGrant();
     }

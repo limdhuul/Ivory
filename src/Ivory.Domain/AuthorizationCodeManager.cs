@@ -38,7 +38,6 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
     private static AuthorizationCodeChallengeResult.Failure Error(string code, string description) => new(code, description);
 }
 
-
 public abstract record AuthorizationCodeChallengeResult
 {
     public record Success(AuthorizationCode Code) : AuthorizationCodeChallengeResult;

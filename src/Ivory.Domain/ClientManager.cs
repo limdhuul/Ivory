@@ -9,7 +9,7 @@ public record Client(string Id, bool IsConfidential, string? Secret);
 
 internal class ClientManager(IClientStore clientStore)
 {
-    internal AuthorizationCodeGrantResult.GrantError? ChallengeClient(AuthorizationCodeGrantRequest grantRequest, AuthorizationCode code)
+    internal ClientChallengeResult ChallengeClient(AuthorizationCodeGrantRequest grantRequest, AuthorizationCode code)
     {
         var client = clientStore.Get(grantRequest.ClientId);
 
@@ -39,8 +39,15 @@ internal class ClientManager(IClientStore clientStore)
                 return Error("invalid_grant", "PKCE verification failed: code_verifier does not match code_challenge.");
         }
 
-        return null;
+        return new ClientChallengeResult.Success();
     }
 
-    private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
+    private static ClientChallengeResult.Failure Error(string code, string description) => new(code, description);
+}
+
+public abstract record ClientChallengeResult
+{
+    public record Success() : ClientChallengeResult;
+
+    public record Failure(string Code, string Description) : ClientChallengeResult;
 }
