@@ -44,7 +44,6 @@ authGroup.MapPost("/token", async (HttpContext context) =>
 
         return grantType switch
         {
-            _ => Results.BadRequest(new { error = "unsupported_grant_type", error_description = $"The grant_type '{grantType}' is not supported." })
             _ => Results.BadRequest(OAuthError("unsupported_grant_type", $"The grant_type '{grantType}' is not supported."))
         };
     }
