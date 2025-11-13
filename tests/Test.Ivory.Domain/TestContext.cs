@@ -27,7 +27,7 @@ internal class TestContext
 
     public void AdvanceTime(TimeSpan time) => _fakeTime.Advance(time);
 
-    internal static Builder CreateBuilder() => new();
+    internal static Builder CreateBuilder(TimeSpan advanceTime) => new(advanceTime);
 
     internal class Builder
     {
@@ -36,11 +36,12 @@ internal class TestContext
         private AuthorizationCode _publicClientAuthCode;
         private TimeSpan? _advanceTime;
 
-        internal Builder()
+        internal Builder(TimeSpan advanceTime)
         {
             _publicClient = new Client("pub-client-id", false, null);
             var pubRedirectUri = "public.domain.tld/Home";
             _publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultEpoch, false, _publicClient.Id, pubRedirectUri, "pub-code-verif");
+            _advanceTime = advanceTime;
         }
 
         public TestContext Build()
@@ -90,14 +91,6 @@ internal class TestContext
         internal Builder WithConsumedPublicClientCode()
         {
             _publicClientAuthCode = _publicClientAuthCode with { Consumed = true };
-            return this;
-        }
-
-        internal Builder WithDefaultTimeAdvancement() => WithTimeAdvancement(DefaultAdvance);
-
-        internal Builder WithTimeAdvancement(TimeSpan advanceTime)
-        {
-            _advanceTime = advanceTime;
             return this;
         }
     }
