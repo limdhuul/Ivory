@@ -19,7 +19,7 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         var codeError = ChallengeCode(grantRequest, code);
         if (codeError != null) return codeError;
 
-        var clientError = ChallengeClient(grantRequest);
+        var clientError = ChallengeClient(grantRequest, code);
         if (clientError != null) return clientError;
 
         if (code.VerifierCode != null && grantRequest.VerifierCode != code.VerifierCode)
@@ -42,7 +42,7 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         return null;
     }
 
-    private AuthorizationCodeGrantResult.GrantError? ChallengeClient(AuthorizationCodeGrantRequest grantRequest)
+    private AuthorizationCodeGrantResult.GrantError? ChallengeClient(AuthorizationCodeGrantRequest grantRequest, AuthorizationCode code)
     {
         var client = clientStore.Get(grantRequest.ClientId);
 
@@ -61,6 +61,9 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
 
             if (string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
                 return Error("invalid_request", "Missing code_verifier parameter.");
+
+            if (string.IsNullOrEmpty(code.VerifierCode))
+                throw new InvalidOperationException("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
         }
 
         return null;

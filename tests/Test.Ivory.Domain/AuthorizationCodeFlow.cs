@@ -12,10 +12,21 @@ public static class AuthorizationCodeFlow
             Given(out var tokenAuth, out var grantRequest);
             var request = grantRequest with { GrantType = "not_authorization_code" };
 
-            using var _ = Assert.Multiple();
             var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(request)).Throws<InvalidOperationException>();
             Assert.NotNull(exception);
             await Assert.That(exception.Message).IsEqualTo("Method must be invoked on grant with grant type 'authorization_code'.");
+        }
+
+        [Test]
+        internal async Task WhenAuthorizationCodeForApublicClientIsMissingAVerifierCode()
+        {
+            Given(out var tokenAuth, out var grantRequest, null, [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", null)]);
+
+            var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(grantRequest)).Throws<InvalidOperationException>();
+            Assert.NotNull(exception);
+            await Assert
+                .That(exception.Message)
+                .IsEqualTo("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
         }
     }
 
