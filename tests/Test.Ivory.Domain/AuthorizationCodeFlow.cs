@@ -20,7 +20,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenAuthorizationCodeForApublicClientIsMissingAVerifierCode()
         {
-            Given(out var tokenAuth, out var grantRequest, null, [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", null)]);
+            string?[] verifiers = [null, "", "  ", "\t", "\r\n"];
+
+            using var _ = Assert.Multiple();
+            foreach (var verifier in verifiers)
+            {
+                Given(out var tokenAuth, out var grantRequest, null, [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", verifier)]);
 
             var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(grantRequest)).Throws<InvalidOperationException>();
             Assert.NotNull(exception);
@@ -28,6 +33,7 @@ public static class AuthorizationCodeFlow
                 .That(exception.Message)
                 .IsEqualTo("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
         }
+    }
     }
 
     public class Should

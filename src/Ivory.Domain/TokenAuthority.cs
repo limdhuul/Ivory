@@ -62,7 +62,7 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
             if (string.IsNullOrWhiteSpace(grantRequest.VerifierCode))
                 return Error("invalid_request", "Missing code_verifier parameter.");
 
-            if (string.IsNullOrEmpty(code.VerifierCode))
+            if (string.IsNullOrWhiteSpace(code.VerifierCode))
                 throw new InvalidOperationException("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
 
             if (grantRequest.VerifierCode != code.VerifierCode)
