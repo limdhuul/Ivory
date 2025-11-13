@@ -29,7 +29,6 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
 }
 
-
 public record AuthorizationCodeGrantRequest(string GrantType, string Code, string? RedirectUri, string ClientId, string? VerifierCode, string? ClientSecret);
 
 public abstract record AuthorizationCodeGrantResult
