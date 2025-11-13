@@ -8,26 +8,25 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
     private readonly ClientManager _clientManager = new(clientStore);
 
     public async Task<AuthorizationCodeGrantResult> GrantAuthorizationCodeToken(
-       AuthorizationCodeGrantRequest grantRequest)
+      AuthorizationCodeGrantRequest grantRequest)
     {
         if (grantRequest.GrantType != "authorization_code")
             throw new InvalidOperationException("Method must be invoked on grant with grant type 'authorization_code'.");
 
-        var codeResult = _authorizationCodeManager.ChallengeCode(grantRequest);
-        if (codeResult is AuthorizationCodeChallengeResult.Failure codeFailure)
-            return Error(codeFailure.Code, codeFailure.Description);
-
-        var code = ((AuthorizationCodeChallengeResult.Success)codeResult).Code;
-
-        var clientResult = _clientManager.ChallengeClient(grantRequest, code);
-        if (clientResult is ClientChallengeResult.Failure clientFailure)
-            return Error(clientFailure.Code, clientFailure.Description);
-
-        return new AuthorizationCodeGrantResult.TokenGrant();
+        return _authorizationCodeManager.ChallengeCode(grantRequest) switch
+        {
+            AuthorizationCodeChallengeResult.Failure codeFailure => Error(codeFailure.Code, codeFailure.Description),
+            AuthorizationCodeChallengeResult.Success codeSuccess =>
+                _clientManager.ChallengeClient(grantRequest, codeSuccess.Code) switch
+                {
+                    ClientChallengeResult.Failure clientFailure => Error(clientFailure.Code, clientFailure.Description),
+                    ClientChallengeResult.Success => new AuthorizationCodeGrantResult.TokenGrant(),
+                    _ => throw new InvalidOperationException($"Unexpected type for [{typeof(ClientChallengeResult).FullName}]")
+                },
+            _ => throw new InvalidOperationException($"Unexpected type for [{typeof(AuthorizationCodeChallengeResult).FullName}]")
+        };
     }
-
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
-
 }
 
 
