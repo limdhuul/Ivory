@@ -50,7 +50,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task ReturnATokenGrant()
         {
-            Given(out var tokenAuth, out var grantRequest);
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var grantRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(grantRequest);
 
