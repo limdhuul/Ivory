@@ -101,6 +101,18 @@ internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> sou
     private readonly List<AuthorizationCode> _items = [.. source];
 
     public AuthorizationCode? Get(string code) => _items.FirstOrDefault(item => item.Code == code);
+
+    public void Update(AuthorizationCode consumed)
+    {
+        for (int i = 0; i < _items.Count; ++i)
+        {
+            if (consumed.Code == _items[i].Code)
+            {
+                _items[i] = consumed;
+                return;
+            }
+        }
+    }
 }
 
 internal class InMemoryClientStore(IEnumerable<Client> source) : IClientStore

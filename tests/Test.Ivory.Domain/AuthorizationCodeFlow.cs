@@ -67,6 +67,25 @@ public static class AuthorizationCodeFlow
             var tokenGrant = result as AuthorizationCodeGrantResult.TokenGrant;
             Assert.NotNull(tokenGrant);
         }
+
+        [Test]
+        internal async Task ConsumeAnAuthorizationCodeOnChallenge()
+        {
+            var context = TestContext.CreateBuilder(TestContext.DefaultAdvance).Build();
+            var tokenAuth = context.TokenAuthority;
+            var grantRequest = context.PublicClientGrantRequest;
+
+            var successResult = await tokenAuth.GrantAuthorizationCodeToken(grantRequest);
+            var failedResult = await tokenAuth.GrantAuthorizationCodeToken(grantRequest);
+
+            var tokenGrant = successResult as AuthorizationCodeGrantResult.TokenGrant;
+            var error = failedResult as AuthorizationCodeGrantResult.GrantError;
+            using var _ = Assert.Multiple();
+            Assert.NotNull(tokenGrant); // If it didn't succeed first, there is a problem
+            Assert.NotNull(error);
+            await Assert.That(error.Code).IsEqualTo("invalid_grant");
+            await Assert.That(error.Description).IsEqualTo("The authorization code has expired or has already been used.");
+        }
     }
 
     public class Fails
@@ -159,13 +178,14 @@ public static class AuthorizationCodeFlow
         {
             string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
 
-            var context = TestContext.CreateBuilder(TestContext.DefaultAdvance).Build();
-            var tokenAuth = context.TokenAuthority;
-            var validRequest = context.PublicClientGrantRequest;
 
             using var _ = Assert.Multiple();
             foreach (var uri in uriCollection)
             {
+                var context = TestContext.CreateBuilder(TestContext.DefaultAdvance).Build();
+                var tokenAuth = context.TokenAuthority;
+                var validRequest = context.PublicClientGrantRequest;
+
                 AuthorizationCodeGrantRequest request = validRequest with { RedirectUri = uri };
 
                 var result = await tokenAuth.GrantAuthorizationCodeToken(request);
@@ -250,15 +270,16 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestDoesNotMatchClientSecret()
         {
-            var context = TestContext.CreateBuilder(TestContext.DefaultAdvance).Build();
-            var tokenAuth = context.TokenAuthority;
-            var validRequest = context.ConfidentialClientGrantRequest;
 
             string?[] secrets = [null, "", " ", "invalid-secret"];
 
             using var _ = Assert.Multiple();
             foreach (var secret in secrets)
             {
+                var context = TestContext.CreateBuilder(TestContext.DefaultAdvance).Build();
+                var tokenAuth = context.TokenAuthority;
+                var validRequest = context.ConfidentialClientGrantRequest;
+
                 var request = validRequest with { ClientSecret = secret };
 
                 var result = await tokenAuth.GrantAuthorizationCodeToken(request);
