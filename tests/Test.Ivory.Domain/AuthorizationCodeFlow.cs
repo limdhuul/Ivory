@@ -213,9 +213,11 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestDoesNotMatchClientSecret()
         {
-            Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.ConfidentialClientGrantRequest;
 
-            string?[] secrets = [null, "268"];
+            string?[] secrets = [null, "", " ", "invalid-secret"];
 
             using var _ = Assert.Multiple();
             foreach (var secret in secrets)
