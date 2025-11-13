@@ -11,9 +11,9 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
 {
     private static int DefaultTimeToLiveInMinutes => 10;
 
-    internal AuthorizationCodeGrantResult? ChallengeCode(AuthorizationCodeGrantRequest grantRequest, out AuthorizationCode? code)
+    internal AuthorizationCodeChallengeResult ChallengeCode(AuthorizationCodeGrantRequest grantRequest)
     {
-        code = authCodeStore.Get(grantRequest.Code);
+        var code = authCodeStore.Get(grantRequest.Code);
 
         if (code == null)
             return Error("invalid_grant", "Authorization code is invalid or was never issued.");
@@ -27,7 +27,7 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
         if (!string.IsNullOrWhiteSpace(code.RedirectUri) && grantRequest.RedirectUri != code.RedirectUri)
             return Error("invalid_grant", "Mismatched redirect URI.");
 
-        return null;
+        return new AuthorizationCodeChallengeResult.Success(code);
     }
 
     private static bool IsExpired(AuthorizationCode code, TimeProvider timeProvider)
@@ -35,6 +35,13 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
         return timeProvider.GetUtcNow() > code.CreatedAt.AddMinutes(DefaultTimeToLiveInMinutes);
     }
 
-    private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
+    private static AuthorizationCodeChallengeResult.Failure Error(string code, string description) => new(code, description);
+}
 
+
+public abstract record AuthorizationCodeChallengeResult
+{
+    public record Success(AuthorizationCode Code) : AuthorizationCodeChallengeResult;
+
+    public record Failure(string Code, string Description) : AuthorizationCodeChallengeResult;
 }
