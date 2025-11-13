@@ -9,7 +9,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenTokenAuthorityIsInvokedWithInvalidGrantType()
         {
-            Given(out var tokenAuth, out var grantRequest);
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var grantRequest = context.PublicClientGrantRequest;
             var request = grantRequest with { GrantType = "not_authorization_code" };
 
             var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(request)).Throws<InvalidOperationException>();
@@ -18,22 +20,28 @@ public static class AuthorizationCodeFlow
         }
 
         [Test]
-        internal async Task WhenAuthorizationCodeForApublicClientIsMissingAVerifierCode()
+        internal async Task WhenAuthorizationCodeForPublicClientIsMissingVerifierCode()
         {
             string?[] verifiers = [null, "", "  ", "\t", "\r\n"];
+
+            var builder = TestContext.CreateBuilder();
+            var validRequest = builder.Build().PublicClientGrantRequest;
 
             using var _ = Assert.Multiple();
             foreach (var verifier in verifiers)
             {
-                Given(out var tokenAuth, out var grantRequest, null, [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", verifier)]);
+                var context = builder
+                    .WithdPublicClientAuthorizationCode(current => current with { VerifierCode = verifier })
+                    .Build();
+                var tokenAuth = context.TokenAuthority;
 
-            var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(grantRequest)).Throws<InvalidOperationException>();
-            Assert.NotNull(exception);
-            await Assert
-                .That(exception.Message)
-                .IsEqualTo("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
+                var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(validRequest)).Throws<InvalidOperationException>();
+                Assert.NotNull(exception);
+                await Assert
+                    .That(exception.Message)
+                    .IsEqualTo("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
+            }
         }
-    }
     }
 
     public class Should
@@ -50,7 +58,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task ReturnATokenGrant()
         {
-            Given(out var tokenAuth, out var grantRequest);
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var grantRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(grantRequest);
 
@@ -75,10 +85,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenCodeDoesNotMatchASuccessfulAuthorizationRequest()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var grant = validRequest with { Code = "789" };
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { Code = "unknown-auth-code" };
 
-            var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -90,7 +102,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasExpired()
         {
-            Given(out var tokenAuth, out var validRequest, () => DefaultTimestamp.AddMinutes(12));
+            var context = TestContext
+                .CreateBuilder()
+                .WithTimeProvider(() => TestContext.DefaultTimestamp.AddMinutes(12))
+                .Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
@@ -104,8 +121,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasAlreadyBeenUsed()
         {
-            var createdAt = DefaultTimestamp;
-            Given(out var tokenAuth, out var validRequest, () => createdAt.AddMinutes(2), [new AuthorizationCode("123", createdAt, true, "456", null, null)]);
+            var context = TestContext
+                .CreateBuilder()
+                .WithConsumedPublicClientCode()
+                .Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
@@ -119,10 +140,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIdInRequestDoesNotMatchClientIdInAuthorization()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var grant = validRequest with { ClientId = "789" };
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { ClientId = "invalid-pub-id" };
 
-            var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
@@ -135,14 +158,17 @@ public static class AuthorizationCodeFlow
         internal async Task WhenRedirectUriInRequestDoesNotMatchRedirectUriInAuthorization()
         {
             string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
-            Given(out var tokenAuth, out var validRequest);
+
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             using var _ = Assert.Multiple();
             foreach (var uri in uriCollection)
             {
-                AuthorizationCodeGrantRequest grant = validRequest with { RedirectUri = uri };
+                AuthorizationCodeGrantRequest request = validRequest with { RedirectUri = uri };
 
-                var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
+                var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
                 var error = result as AuthorizationCodeGrantResult.GrantError;
                 Assert.NotNull(error);
@@ -154,7 +180,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIsNotFound()
         {
-            Given(out var tokenAuth, out var validRequest, null, null, []);
+            var context = TestContext
+                .CreateBuilder()
+                .WithClientList([])
+                .Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest); // Valid request but missing client
 
@@ -168,7 +199,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestIsMissingVerifier()
         {
-            Given(out var tokenAuth, out var validRequest);
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { VerifierCode = null };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
@@ -178,13 +211,15 @@ public static class AuthorizationCodeFlow
             using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_request");
             await Assert.That(error.Description).IsEqualTo("Missing code_verifier parameter.");
-    }
+        }
 
         [Test]
         internal async Task WhenPublicClientGrantRequestContainsAClientSecret()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var request = validRequest with { ClientSecret = "268" };
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { ClientSecret = "this-should-be-null" };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
@@ -198,8 +233,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var request = validRequest with { VerifierCode = "157" };
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { VerifierCode = "invalid-pub-code" };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
@@ -213,9 +250,11 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestDoesNotMatchClientSecret()
         {
-            Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
+            var context = TestContext.CreateBuilder().Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.ConfidentialClientGrantRequest;
 
-            string?[] secrets = [null, "268"];
+            string?[] secrets = [null, "", " ", "invalid-secret"];
 
             using var _ = Assert.Multiple();
             foreach (var secret in secrets)
@@ -234,8 +273,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
-            Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
-            var request = validRequest with { VerifierCode = "157", ClientSecret = "789" };
+            var context = TestContext.CreateBuilder().Build();
+            TokenAuthority tokenAuth = context.TokenAuthority;
+            AuthorizationCodeGrantRequest validRequest = context.ConfidentialClientGrantRequest;
+            var request = validRequest with { VerifierCode = "invalid-verif" };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
@@ -246,30 +287,4 @@ public static class AuthorizationCodeFlow
             await Assert.That(error.Description).IsEqualTo("PKCE verification failed: code_verifier does not match code_challenge.");
         }
     }
-
-    private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
-
-    private static void Given(
-        out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest,
-        Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null, Client[]? clientList = null)
-    {
-        var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", "789")]);
-        var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false, "789")]);
-        timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
-        tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);
-        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789", null);
-}
-}
-
-internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> source) : IAuthorizationCodeStore
-{
-    private readonly List<AuthorizationCode> _items = [.. source];
-
-    public AuthorizationCode? Get(string code) => _items.FirstOrDefault(item => item.Code == code);
-}
-
-internal class InMemoryClientStore(IEnumerable<Client> source) : IClientStore
-{
-    private readonly List<Client> _items = [.. source];
-    public Client? Get(string id) => _items.FirstOrDefault(item => item.Id == id);
 }
