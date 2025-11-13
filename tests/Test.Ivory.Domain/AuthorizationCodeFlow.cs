@@ -27,13 +27,13 @@ public static class AuthorizationCodeFlow
             {
                 Given(out var tokenAuth, out var grantRequest, null, [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", verifier)]);
 
-            var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(grantRequest)).Throws<InvalidOperationException>();
-            Assert.NotNull(exception);
-            await Assert
-                .That(exception.Message)
-                .IsEqualTo("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
+                var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(grantRequest)).Throws<InvalidOperationException>();
+                Assert.NotNull(exception);
+                await Assert
+                    .That(exception.Message)
+                    .IsEqualTo("Authorization code on public client is missing a required code verifier. This indicates a system integrity violation.");
+            }
         }
-    }
     }
 
     public class Should
@@ -178,7 +178,7 @@ public static class AuthorizationCodeFlow
             using var _ = Assert.Multiple();
             await Assert.That(error.Code).IsEqualTo("invalid_request");
             await Assert.That(error.Description).IsEqualTo("Missing code_verifier parameter.");
-    }
+        }
 
         [Test]
         internal async Task WhenPublicClientGrantRequestContainsAClientSecret()
@@ -234,8 +234,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
-            Given(out var tokenAuth, out var validRequest, null, null, [new Client("456", true, "789")]);
-            var request = validRequest with { VerifierCode = "157", ClientSecret = "789" };
+            var context = new TestContext();
+            TokenAuthority tokenAuth = context.TokenAuthority;
+            AuthorizationCodeGrantRequest validRequest = context.ConfidentialClientGrantRequest;
+            var request = validRequest with { VerifierCode = "invalid-verif" };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
@@ -258,7 +260,7 @@ public static class AuthorizationCodeFlow
         timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
         tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);
         validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789", null);
-}
+    }
 }
 
 internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> source) : IAuthorizationCodeStore
@@ -272,4 +274,33 @@ internal class InMemoryClientStore(IEnumerable<Client> source) : IClientStore
 {
     private readonly List<Client> _items = [.. source];
     public Client? Get(string id) => _items.FirstOrDefault(item => item.Id == id);
+}
+
+internal class TestContext
+{
+    private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
+
+    public TestContext()
+    {
+        var confidentialClient = new Client("conf-client-id", true, "conf-client-secret");
+        var confRedirectUri = "confidential.domain.tld/Home";
+        var confidentialClientAuthCode = new AuthorizationCode("conf-code-id", DefaultTimestamp, false, confidentialClient.Id, confRedirectUri, "conf-code-verif");
+
+        var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode]);
+        var clientStore = new InMemoryClientStore([confidentialClient]);
+
+        TokenAuthority = new(authCodeStore, clientStore, () => DefaultTimestamp.AddMinutes(2));
+
+        ConfidentialClientGrantRequest = new(
+            "authorization_code",
+            confidentialClientAuthCode.Code,
+            confidentialClientAuthCode.RedirectUri,
+            confidentialClientAuthCode.ClientId,
+            confidentialClientAuthCode.VerifierCode,
+            confidentialClient.Secret);
+
+    }
+
+    public TokenAuthority TokenAuthority { get; internal set; }
+    public AuthorizationCodeGrantRequest ConfidentialClientGrantRequest { get; internal set; }
 }
