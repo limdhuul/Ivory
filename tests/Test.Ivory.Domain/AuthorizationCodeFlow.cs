@@ -168,7 +168,9 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestIsMissingVerifier()
         {
-            Given(out var tokenAuth, out var validRequest);
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { VerifierCode = null };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
