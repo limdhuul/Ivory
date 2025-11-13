@@ -1,48 +1,63 @@
 ﻿using Ivory.Domain;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Test.Ivory.Domain;
 
 internal class TestContext
 {
-    public readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
+    public readonly static DateTime DefaultEpoch = new(2025, 12, 13, 14, 15, 16, 178);
+    public readonly static TimeSpan DefaultAdvance = TimeSpan.FromMinutes(2);
 
+    private FakeTimeProvider _fakeTime;
     private TestContext(
         TokenAuthority tokenAuthority,
         AuthorizationCodeGrantRequest confidentialClientGrantRequest,
-        AuthorizationCodeGrantRequest publicClientGrantRequest) =>
-        (TokenAuthority, ConfidentialClientGrantRequest, PublicClientGrantRequest) = (tokenAuthority, confidentialClientGrantRequest, publicClientGrantRequest);
+        AuthorizationCodeGrantRequest publicClientGrantRequest,
+        FakeTimeProvider fakeTime)
+    {
+        TokenAuthority = tokenAuthority;
+        ConfidentialClientGrantRequest = confidentialClientGrantRequest;
+        PublicClientGrantRequest = publicClientGrantRequest;
+        _fakeTime = fakeTime;
+    }
 
     public TokenAuthority TokenAuthority { get; }
     public AuthorizationCodeGrantRequest ConfidentialClientGrantRequest { get; }
     public AuthorizationCodeGrantRequest PublicClientGrantRequest { get; }
 
-    internal static Builder CreateBuilder() => new();
+    public void AdvanceTime(TimeSpan time) => _fakeTime.Advance(time);
+
+    internal static Builder CreateBuilder(TimeSpan advanceTime) => new(advanceTime);
 
     internal class Builder
     {
         private Client[]? _clients;
         private Client _publicClient;
         private AuthorizationCode _publicClientAuthCode;
-        private Func<DateTime>? _timeProvider;
+        private TimeSpan? _advanceTime;
 
-        internal Builder()
+        internal Builder(TimeSpan advanceTime)
         {
             _publicClient = new Client("pub-client-id", false, null);
             var pubRedirectUri = "public.domain.tld/Home";
-            _publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultTimestamp, false, _publicClient.Id, pubRedirectUri, "pub-code-verif");
+            _publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultEpoch, false, _publicClient.Id, pubRedirectUri, "pub-code-verif");
+            _advanceTime = advanceTime;
         }
 
         public TestContext Build()
         {
             var confidentialClient = new Client("conf-client-id", true, "conf-client-secret");
             var confRedirectUri = "confidential.domain.tld/Home";
-            var confidentialClientAuthCode = new AuthorizationCode("conf-code-id", DefaultTimestamp, false, confidentialClient.Id, confRedirectUri, "conf-code-verif");
+            var confidentialClientAuthCode = new AuthorizationCode("conf-code-id", DefaultEpoch, false, confidentialClient.Id, confRedirectUri, "conf-code-verif");
 
             var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, _publicClientAuthCode]);
             var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, _publicClient]);
 
+            var timeProvider = new FakeTimeProvider(DefaultEpoch);
+            timeProvider.Advance(_advanceTime ?? throw new InvalidOperationException("Missing test context time advancement"));
+
             TestContext context = new(
-                new(authCodeStore, clientStore, _timeProvider ?? (() => DefaultTimestamp.AddMinutes(2))),
+                new(authCodeStore, clientStore, timeProvider),
                 new("authorization_code",
                     confidentialClientAuthCode.Code,
                     confidentialClientAuthCode.RedirectUri,
@@ -54,7 +69,8 @@ internal class TestContext
                     _publicClientAuthCode.RedirectUri,
                     _publicClientAuthCode.ClientId,
                     _publicClientAuthCode.VerifierCode,
-                    null)
+                    null),
+                timeProvider
              );
 
             return context;
@@ -62,7 +78,7 @@ internal class TestContext
 
         internal Builder WithClientList(IEnumerable<Client> source)
         {
-            _clients = source.ToArray();
+            _clients = [.. source];
             return this;
         }
 
@@ -75,12 +91,6 @@ internal class TestContext
         internal Builder WithConsumedPublicClientCode()
         {
             _publicClientAuthCode = _publicClientAuthCode with { Consumed = true };
-            return this;
-        }
-
-        internal Builder WithTimeProvider(Func<DateTime> timeProvider)
-        {
-            _timeProvider = timeProvider;
             return this;
         }
     }
