@@ -1,5 +1,4 @@
 ﻿using Ivory.Domain;
-using Mono.Cecil;
 
 namespace Test.Ivory.Domain;
 
@@ -287,19 +286,6 @@ public static class AuthorizationCodeFlow
             await Assert.That(error.Code).IsEqualTo("invalid_grant");
             await Assert.That(error.Description).IsEqualTo("PKCE verification failed: code_verifier does not match code_challenge.");
         }
-    }
-
-    private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
-
-    private static void Given(
-        out TokenAuthority tokenAuthority, out AuthorizationCodeGrantRequest validRequest,
-        Func<DateTime>? timeProvider = null, AuthorizationCode[]? codeList = null, Client[]? clientList = null)
-    {
-        var authCodeStore = new InMemoryAuthorizationCodeStore(codeList ?? [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", "789")]);
-        var clientStore = new InMemoryClientStore(clientList ?? [new Client("456", false, "789")]);
-        timeProvider ??= () => DefaultTimestamp.AddMinutes(2);
-        tokenAuthority = new TokenAuthority(authCodeStore, clientStore, timeProvider);
-        validRequest = new("authorization_code", "123", "domain.tld/Home", "456", "789", null);
     }
 }
 
