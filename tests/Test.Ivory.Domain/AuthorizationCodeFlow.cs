@@ -299,41 +299,15 @@ internal class TestContext
 {
     private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
 
-    public TestContext()
-    {
-        var confidentialClient = new Client("conf-client-id", true, "conf-client-secret");
-        var confRedirectUri = "confidential.domain.tld/Home";
-        var confidentialClientAuthCode = new AuthorizationCode("conf-code-id", DefaultTimestamp, false, confidentialClient.Id, confRedirectUri, "conf-code-verif");
+    private TestContext(
+        TokenAuthority tokenAuthority,
+        AuthorizationCodeGrantRequest confidentialClientGrantRequest,
+        AuthorizationCodeGrantRequest publicClientGrantRequest) =>
+        (TokenAuthority, ConfidentialClientGrantRequest, PublicClientGrantRequest) = (tokenAuthority, confidentialClientGrantRequest, publicClientGrantRequest);
 
-        var publicClient = new Client("pub-client-id", false, null);
-        var pubRedirectUri = "public.domain.tld/Home";
-        var publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultTimestamp, false, publicClient.Id, pubRedirectUri, "pub-code-verif");
-
-        var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, publicClientAuthCode]);
-        var clientStore = new InMemoryClientStore([confidentialClient, publicClient]);
-
-        TokenAuthority = new(authCodeStore, clientStore, () => DefaultTimestamp.AddMinutes(2));
-
-        ConfidentialClientGrantRequest = new(
-            "authorization_code",
-            confidentialClientAuthCode.Code,
-            confidentialClientAuthCode.RedirectUri,
-            confidentialClientAuthCode.ClientId,
-            confidentialClientAuthCode.VerifierCode,
-            confidentialClient.Secret);
-
-        PublicClientGrantRequest = new(
-            "authorization_code",
-            publicClientAuthCode.Code,
-            publicClientAuthCode.RedirectUri,
-            publicClientAuthCode.ClientId,
-            publicClientAuthCode.VerifierCode,
-            null);
-    }
-
-    public TokenAuthority TokenAuthority { get; internal set; }
-    public AuthorizationCodeGrantRequest ConfidentialClientGrantRequest { get; internal set; }
-    public AuthorizationCodeGrantRequest PublicClientGrantRequest { get; internal set; }
+    public TokenAuthority TokenAuthority { get; }
+    public AuthorizationCodeGrantRequest ConfidentialClientGrantRequest { get; }
+    public AuthorizationCodeGrantRequest PublicClientGrantRequest { get; }
 
     internal static Builder CreateBuilder() => new();
 
@@ -341,7 +315,34 @@ internal class TestContext
     {
         public TestContext Build()
         {
-            return new TestContext();
+            var confidentialClient = new Client("conf-client-id", true, "conf-client-secret");
+            var confRedirectUri = "confidential.domain.tld/Home";
+            var confidentialClientAuthCode = new AuthorizationCode("conf-code-id", DefaultTimestamp, false, confidentialClient.Id, confRedirectUri, "conf-code-verif");
+
+            var publicClient = new Client("pub-client-id", false, null);
+            var pubRedirectUri = "public.domain.tld/Home";
+            var publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultTimestamp, false, publicClient.Id, pubRedirectUri, "pub-code-verif");
+
+            var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, publicClientAuthCode]);
+            var clientStore = new InMemoryClientStore([confidentialClient, publicClient]);
+
+            TestContext context = new(
+                new(authCodeStore, clientStore, () => DefaultTimestamp.AddMinutes(2)),
+                new("authorization_code",
+                    confidentialClientAuthCode.Code,
+                    confidentialClientAuthCode.RedirectUri,
+                    confidentialClientAuthCode.ClientId,
+                    confidentialClientAuthCode.VerifierCode,
+                    confidentialClient.Secret),
+                new("authorization_code",
+                    publicClientAuthCode.Code,
+                    publicClientAuthCode.RedirectUri,
+                    publicClientAuthCode.ClientId,
+                    publicClientAuthCode.VerifierCode,
+                    null)
+             );
+
+            return context;
         }
     }
 }
