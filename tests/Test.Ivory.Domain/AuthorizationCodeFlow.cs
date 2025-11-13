@@ -135,14 +135,17 @@ public static class AuthorizationCodeFlow
         internal async Task WhenRedirectUriInRequestDoesNotMatchRedirectUriInAuthorization()
         {
             string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
-            Given(out var tokenAuth, out var validRequest);
+
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             using var _ = Assert.Multiple();
             foreach (var uri in uriCollection)
             {
-                AuthorizationCodeGrantRequest grant = validRequest with { RedirectUri = uri };
+                AuthorizationCodeGrantRequest request = validRequest with { RedirectUri = uri };
 
-                var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
+                var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
                 var error = result as AuthorizationCodeGrantResult.GrantError;
                 Assert.NotNull(error);
