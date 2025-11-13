@@ -75,10 +75,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenCodeDoesNotMatchASuccessfulAuthorizationRequest()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var grant = validRequest with { Code = "789" };
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { Code = "unknown-auth-code" };
 
-            var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
