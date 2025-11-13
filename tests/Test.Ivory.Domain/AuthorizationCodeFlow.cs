@@ -96,7 +96,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasExpired()
         {
-            Given(out var tokenAuth, out var validRequest, () => DefaultTimestamp.AddMinutes(12));
+            var context = TestContext
+                .CreateBuilder()
+                .WithTimeProvider(() => TestContext.DefaultTimestamp.AddMinutes(12))
+                .Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
@@ -306,7 +311,7 @@ internal class InMemoryClientStore(IEnumerable<Client> source) : IClientStore
 
 internal class TestContext
 {
-    private readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
+    public readonly static DateTime DefaultTimestamp = new(2025, 12, 13, 14, 15, 16, 178);
 
     private TestContext(
         TokenAuthority tokenAuthority,
@@ -325,6 +330,7 @@ internal class TestContext
         private Client[]? _clients;
         private Client _publicClient;
         private AuthorizationCode _publicClientAuthCode;
+        private Func<DateTime>? _timeProvider;
 
         internal Builder()
         {
@@ -343,7 +349,7 @@ internal class TestContext
             var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, _publicClient]);
 
             TestContext context = new(
-                new(authCodeStore, clientStore, () => DefaultTimestamp.AddMinutes(2)),
+                new(authCodeStore, clientStore, _timeProvider ?? (() => DefaultTimestamp.AddMinutes(2))),
                 new("authorization_code",
                     confidentialClientAuthCode.Code,
                     confidentialClientAuthCode.RedirectUri,
@@ -370,6 +376,12 @@ internal class TestContext
         internal Builder WithConsumedPublicClientCode()
         {
             _publicClientAuthCode = _publicClientAuthCode with { Consumed = true };
+            return this;
+        }
+
+        internal Builder WithTimeProvider(Func<DateTime> timeProvider)
+        {
+            _timeProvider = timeProvider;
             return this;
         }
     }
