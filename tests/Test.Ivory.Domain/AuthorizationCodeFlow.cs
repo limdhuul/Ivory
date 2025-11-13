@@ -165,7 +165,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIsNotFound()
         {
-            Given(out var tokenAuth, out var validRequest, null, null, []);
+            var context = TestContext
+                .CreateBuilder()
+                .WithClientList([])
+                .Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest); // Valid request but missing client
 
@@ -313,6 +318,8 @@ internal class TestContext
 
     internal class Builder
     {
+        private Client[]? _clients;
+
         public TestContext Build()
         {
             var confidentialClient = new Client("conf-client-id", true, "conf-client-secret");
@@ -324,7 +331,7 @@ internal class TestContext
             var publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultTimestamp, false, publicClient.Id, pubRedirectUri, "pub-code-verif");
 
             var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, publicClientAuthCode]);
-            var clientStore = new InMemoryClientStore([confidentialClient, publicClient]);
+            var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, publicClient]);
 
             TestContext context = new(
                 new(authCodeStore, clientStore, () => DefaultTimestamp.AddMinutes(2)),
@@ -343,6 +350,12 @@ internal class TestContext
              );
 
             return context;
+        }
+
+        internal Builder WithClientList(IEnumerable<Client> source)
+        {
+            _clients = source.ToArray();
+            return this;
         }
     }
 }
