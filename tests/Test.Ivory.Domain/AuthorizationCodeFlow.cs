@@ -110,8 +110,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenMatchingAuthorizationCodeHasAlreadyBeenUsed()
         {
-            var createdAt = DefaultTimestamp;
-            Given(out var tokenAuth, out var validRequest, () => createdAt.AddMinutes(2), [new AuthorizationCode("123", createdAt, true, "456", null, null)]);
+            var context = TestContext
+                .CreateBuilder()
+                .WithConsumedPublicClientCode()
+                .Build();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(validRequest);
 
@@ -319,6 +323,15 @@ internal class TestContext
     internal class Builder
     {
         private Client[]? _clients;
+        private Client _publicClient;
+        private AuthorizationCode _publicClientAuthCode;
+
+        internal Builder()
+        {
+            _publicClient = new Client("pub-client-id", false, null);
+            var pubRedirectUri = "public.domain.tld/Home";
+            _publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultTimestamp, false, _publicClient.Id, pubRedirectUri, "pub-code-verif");
+        }
 
         public TestContext Build()
         {
@@ -326,12 +339,8 @@ internal class TestContext
             var confRedirectUri = "confidential.domain.tld/Home";
             var confidentialClientAuthCode = new AuthorizationCode("conf-code-id", DefaultTimestamp, false, confidentialClient.Id, confRedirectUri, "conf-code-verif");
 
-            var publicClient = new Client("pub-client-id", false, null);
-            var pubRedirectUri = "public.domain.tld/Home";
-            var publicClientAuthCode = new AuthorizationCode("pub-code-id", DefaultTimestamp, false, publicClient.Id, pubRedirectUri, "pub-code-verif");
-
-            var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, publicClientAuthCode]);
-            var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, publicClient]);
+            var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, _publicClientAuthCode]);
+            var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, _publicClient]);
 
             TestContext context = new(
                 new(authCodeStore, clientStore, () => DefaultTimestamp.AddMinutes(2)),
@@ -342,10 +351,10 @@ internal class TestContext
                     confidentialClientAuthCode.VerifierCode,
                     confidentialClient.Secret),
                 new("authorization_code",
-                    publicClientAuthCode.Code,
-                    publicClientAuthCode.RedirectUri,
-                    publicClientAuthCode.ClientId,
-                    publicClientAuthCode.VerifierCode,
+                    _publicClientAuthCode.Code,
+                    _publicClientAuthCode.RedirectUri,
+                    _publicClientAuthCode.ClientId,
+                    _publicClientAuthCode.VerifierCode,
                     null)
              );
 
@@ -355,6 +364,12 @@ internal class TestContext
         internal Builder WithClientList(IEnumerable<Client> source)
         {
             _clients = source.ToArray();
+            return this;
+        }
+
+        internal Builder WithConsumedPublicClientCode()
+        {
+            _publicClientAuthCode = _publicClientAuthCode with { Consumed = true };
             return this;
         }
     }
