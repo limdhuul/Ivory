@@ -100,18 +100,19 @@ internal class InMemoryAuthorizationCodeStore(IEnumerable<AuthorizationCode> sou
 {
     private readonly List<AuthorizationCode> _items = [.. source];
 
-    public AuthorizationCode? Get(string code) => _items.FirstOrDefault(item => item.Code == code);
+    public Task<AuthorizationCode?> Get(string code) => Task.FromResult(_items.FirstOrDefault(item => item.Code == code));
 
-    public void Update(AuthorizationCode consumed)
+    public Task Update(AuthorizationCode consumed)
     {
         for (int i = 0; i < _items.Count; ++i)
         {
             if (consumed.Code == _items[i].Code)
             {
                 _items[i] = consumed;
-                return;
+                return Task.CompletedTask;
             }
         }
+        return Task.CompletedTask;
     }
 }
 
@@ -119,5 +120,5 @@ internal class InMemoryClientStore(IEnumerable<Client> source) : IClientStore
 {
     private readonly List<Client> _items = [.. source];
 
-    public Client? Get(string id) => _items.FirstOrDefault(item => item.Id == id);
+    public Task<Client?> Get(string id) => Task.FromResult( _items.FirstOrDefault(item => item.Id == id));
 }

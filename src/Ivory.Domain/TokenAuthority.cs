@@ -13,19 +13,20 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
         if (grantRequest.GrantType != "authorization_code")
             throw new InvalidOperationException("Method must be invoked on grant with grant type 'authorization_code'.");
 
-        return _authorizationCodeManager.ChallengeCode(grantRequest) switch
+        return await _authorizationCodeManager.ChallengeCode(grantRequest) switch
         {
             AuthorizationCodeChallengeResult.Failure codeFailure => Error(codeFailure.Code, codeFailure.Description),
             AuthorizationCodeChallengeResult.Success codeSuccess =>
-                _clientManager.ChallengeClient(grantRequest, codeSuccess.Code) switch
-                {
-                    ClientChallengeResult.Failure clientFailure => Error(clientFailure.Code, clientFailure.Description),
-                    ClientChallengeResult.Success => new AuthorizationCodeGrantResult.TokenGrant(),
-                    _ => throw new InvalidOperationException($"Unexpected type for [{typeof(ClientChallengeResult).FullName}]")
-                },
+               await _clientManager.ChallengeClient(grantRequest, codeSuccess.Code) switch
+               {
+                   ClientChallengeResult.Failure clientFailure => Error(clientFailure.Code, clientFailure.Description),
+                   ClientChallengeResult.Success => new AuthorizationCodeGrantResult.TokenGrant(),
+                   _ => throw new InvalidOperationException($"Unexpected type for [{typeof(ClientChallengeResult).FullName}]")
+               },
             _ => throw new InvalidOperationException($"Unexpected type for [{typeof(AuthorizationCodeChallengeResult).FullName}]")
         };
     }
+
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
 }
 

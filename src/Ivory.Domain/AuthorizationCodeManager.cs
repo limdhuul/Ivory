@@ -2,8 +2,8 @@
 
 public interface IAuthorizationCodeStore
 {
-    AuthorizationCode? Get(string code);
-    void Update(AuthorizationCode consumed);
+    Task<AuthorizationCode?> Get(string code);
+    Task Update(AuthorizationCode consumed);
 }
 
 public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri, string? VerifierCode);
@@ -12,9 +12,9 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
 {
     private static int DefaultTimeToLiveInMinutes => 10;
 
-    internal AuthorizationCodeChallengeResult ChallengeCode(AuthorizationCodeGrantRequest grantRequest)
+    internal async Task<AuthorizationCodeChallengeResult> ChallengeCode(AuthorizationCodeGrantRequest grantRequest)
     {
-        var code = authCodeStore.Get(grantRequest.Code);
+        var code = await authCodeStore.Get(grantRequest.Code);
 
         if (code == null)
             return Error("invalid_grant", "Authorization code is invalid or was never issued.");
@@ -23,7 +23,7 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
             return Error("invalid_grant", "The authorization code has expired or has already been used.");
 
         var consumed = code with { Consumed = true };
-        authCodeStore.Update(consumed);
+        await  authCodeStore.Update(consumed);
 
         if (IsExpired(code, timeProvider))
             return Error("invalid_grant", "The authorization code has expired or has already been used.");

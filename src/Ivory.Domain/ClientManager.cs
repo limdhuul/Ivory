@@ -2,16 +2,16 @@
 
 public interface IClientStore
 {
-    Client? Get(string id);
+    Task<Client?> Get(string id);
 }
 
 public record Client(string Id, bool IsConfidential, string? Secret);
 
 internal class ClientManager(IClientStore clientStore)
 {
-    internal ClientChallengeResult ChallengeClient(AuthorizationCodeGrantRequest grantRequest, AuthorizationCode code)
+    internal async Task<ClientChallengeResult> ChallengeClient(AuthorizationCodeGrantRequest grantRequest, AuthorizationCode code)
     {
-        var client = clientStore.Get(grantRequest.ClientId);
+        var client = await clientStore.Get(grantRequest.ClientId);
 
         if (client == null)
             return Error("invalid_client", "Client authentication failed or client not found.");
