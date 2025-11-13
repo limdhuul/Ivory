@@ -183,8 +183,10 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestContainsAClientSecret()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var request = validRequest with { ClientSecret = "268" };
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { ClientSecret = "this-should-be-null" };
 
             var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
