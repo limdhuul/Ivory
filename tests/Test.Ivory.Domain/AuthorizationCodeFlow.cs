@@ -1,4 +1,5 @@
 ﻿using Ivory.Domain;
+using Mono.Cecil;
 
 namespace Test.Ivory.Domain;
 
@@ -20,16 +21,22 @@ public static class AuthorizationCodeFlow
         }
 
         [Test]
-        internal async Task WhenAuthorizationCodeForApublicClientIsMissingAVerifierCode()
+        internal async Task WhenAuthorizationCodeForPublicClientIsMissingVerifierCode()
         {
             string?[] verifiers = [null, "", "  ", "\t", "\r\n"];
+
+            var builder = TestContext.CreateBuilder();
+            var validRequest = builder.Build().PublicClientGrantRequest;
 
             using var _ = Assert.Multiple();
             foreach (var verifier in verifiers)
             {
-                Given(out var tokenAuth, out var grantRequest, null, [new AuthorizationCode("123", DefaultTimestamp, false, "456", "domain.tld/Home", verifier)]);
+                var context = builder
+                    .WithdPublicClientAuthorizationCode(current => current with { VerifierCode = verifier })
+                    .Build();
+                var tokenAuth = context.TokenAuthority;
 
-                var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(grantRequest)).Throws<InvalidOperationException>();
+                var exception = await Assert.That(async () => await tokenAuth.GrantAuthorizationCodeToken(validRequest)).Throws<InvalidOperationException>();
                 Assert.NotNull(exception);
                 await Assert
                     .That(exception.Message)
@@ -370,6 +377,12 @@ internal class TestContext
         internal Builder WithClientList(IEnumerable<Client> source)
         {
             _clients = source.ToArray();
+            return this;
+        }
+
+        internal Builder WithdPublicClientAuthorizationCode(Func<AuthorizationCode, AuthorizationCode> update)
+        {
+            _publicClientAuthCode = update(_publicClientAuthCode);
             return this;
         }
 
