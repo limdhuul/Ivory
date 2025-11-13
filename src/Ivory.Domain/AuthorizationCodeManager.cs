@@ -3,6 +3,7 @@
 public interface IAuthorizationCodeStore
 {
     AuthorizationCode? Get(string code);
+    void Update(AuthorizationCode consumed);
 }
 
 public record AuthorizationCode(string Code, DateTime CreatedAt, bool Consumed, string ClientId, string? RedirectUri, string? VerifierCode);
@@ -18,7 +19,13 @@ internal class AuthorizationCodeManager(IAuthorizationCodeStore authCodeStore, T
         if (code == null)
             return Error("invalid_grant", "Authorization code is invalid or was never issued.");
 
-        if (IsExpired(code, timeProvider) || code.Consumed)
+        if (code.Consumed)
+            return Error("invalid_grant", "The authorization code has expired or has already been used.");
+
+        var consumed = code with { Consumed = true };
+        authCodeStore.Update(consumed);
+
+        if (IsExpired(code, timeProvider))
             return Error("invalid_grant", "The authorization code has expired or has already been used.");
 
         if (grantRequest.ClientId != code.ClientId)
