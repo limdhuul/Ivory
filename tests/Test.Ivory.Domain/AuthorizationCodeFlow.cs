@@ -9,7 +9,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenTokenAuthorityIsInvokedWithInvalidGrantType()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var grantRequest = context.PublicClientGrantRequest;
             var request = grantRequest with { GrantType = "not_authorization_code" };
@@ -52,7 +52,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task ReturnATokenGrant()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var grantRequest = context.PublicClientGrantRequest;
 
@@ -79,7 +79,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenCodeDoesNotMatchASuccessfulAuthorizationRequest()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { Code = "unknown-auth-code" };
@@ -125,7 +125,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIdInRequestDoesNotMatchClientIdInAuthorization()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { ClientId = "invalid-pub-id" };
@@ -144,7 +144,7 @@ public static class AuthorizationCodeFlow
         {
             string?[] uriCollection = [null, "", "  ", "domain.tld", "domain.tld/", "domain.tld/page", "domain.tld/home"];
 
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;
 
@@ -179,7 +179,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestIsMissingVerifier()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { VerifierCode = null };
@@ -196,7 +196,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestContainsAClientSecret()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { ClientSecret = "this-should-be-null" };
@@ -213,7 +213,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenPublicClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;
             var request = validRequest with { VerifierCode = "invalid-pub-code" };
@@ -230,7 +230,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestDoesNotMatchClientSecret()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.ConfidentialClientGrantRequest;
 
@@ -253,7 +253,7 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenConfidentialClientGrantRequestVerifierDoesNotMatchAuthorizationCodeVerifier()
         {
-            var context = new TestContext();
+            var context = TestContext.CreateBuilder().Build();
             TokenAuthority tokenAuth = context.TokenAuthority;
             AuthorizationCodeGrantRequest validRequest = context.ConfidentialClientGrantRequest;
             var request = validRequest with { VerifierCode = "invalid-verif" };
@@ -334,4 +334,14 @@ internal class TestContext
     public TokenAuthority TokenAuthority { get; internal set; }
     public AuthorizationCodeGrantRequest ConfidentialClientGrantRequest { get; internal set; }
     public AuthorizationCodeGrantRequest PublicClientGrantRequest { get; internal set; }
+
+    internal static Builder CreateBuilder() => new();
+
+    internal class Builder
+    {
+        public TestContext Build()
+        {
+            return new TestContext();
+        }
+    }
 }
