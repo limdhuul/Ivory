@@ -119,10 +119,12 @@ public static class AuthorizationCodeFlow
         [Test]
         internal async Task WhenClientIdInRequestDoesNotMatchClientIdInAuthorization()
         {
-            Given(out var tokenAuth, out var validRequest);
-            var grant = validRequest with { ClientId = "789" };
+            var context = new TestContext();
+            var tokenAuth = context.TokenAuthority;
+            var validRequest = context.PublicClientGrantRequest;
+            var request = validRequest with { ClientId = "invalid-pub-id" };
 
-            var result = await tokenAuth.GrantAuthorizationCodeToken(grant);
+            var result = await tokenAuth.GrantAuthorizationCodeToken(request);
 
             var error = result as AuthorizationCodeGrantResult.GrantError;
             Assert.NotNull(error);
