@@ -104,7 +104,7 @@ public static class AuthorizationCodeFlow
         {
             var context = TestContext
                 .CreateBuilder()
-                .WithTimeProvider(() => TestContext.DefaultTimestamp.AddMinutes(12))
+                .WithTimeAdvancement(TimeSpan.FromMinutes(12))
                 .Build();
             var tokenAuth = context.TokenAuthority;
             var validRequest = context.PublicClientGrantRequest;

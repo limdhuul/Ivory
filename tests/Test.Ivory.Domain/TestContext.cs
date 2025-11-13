@@ -24,7 +24,7 @@ internal class TestContext
         private Client[]? _clients;
         private Client _publicClient;
         private AuthorizationCode _publicClientAuthCode;
-        private Func<DateTime>? _timeProvider;
+        private TimeSpan _advanceTime = TimeSpan.FromMinutes(2);
 
         internal Builder()
         {
@@ -42,7 +42,7 @@ internal class TestContext
             var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, _publicClientAuthCode]);
             var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, _publicClient]);
 
-            var timeProvider = new FakeTimeProvider(_timeProvider?.Invoke() ?? DefaultTimestamp.AddMinutes(2));
+            var timeProvider = new FakeTimeProvider(DefaultTimestamp + _advanceTime);
 
             TestContext context = new(
                 new(authCodeStore, clientStore, timeProvider),
@@ -65,7 +65,7 @@ internal class TestContext
 
         internal Builder WithClientList(IEnumerable<Client> source)
         {
-            _clients = source.ToArray();
+            _clients = [.. source];
             return this;
         }
 
@@ -81,9 +81,9 @@ internal class TestContext
             return this;
         }
 
-        internal Builder WithTimeProvider(Func<DateTime> timeProvider)
+        internal Builder WithTimeAdvancement(TimeSpan advanceTime)
         {
-            _timeProvider = timeProvider;
+            _advanceTime = advanceTime;
             return this;
         }
     }
