@@ -1,4 +1,5 @@
 ﻿using Ivory.Domain;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Test.Ivory.Domain;
 
@@ -41,8 +42,10 @@ internal class TestContext
             var authCodeStore = new InMemoryAuthorizationCodeStore([confidentialClientAuthCode, _publicClientAuthCode]);
             var clientStore = new InMemoryClientStore(_clients ?? [confidentialClient, _publicClient]);
 
+            var timeProvider = new FakeTimeProvider(_timeProvider?.Invoke() ?? DefaultTimestamp.AddMinutes(2));
+
             TestContext context = new(
-                new(authCodeStore, clientStore, _timeProvider ?? (() => DefaultTimestamp.AddMinutes(2))),
+                new(authCodeStore, clientStore, timeProvider),
                 new("authorization_code",
                     confidentialClientAuthCode.Code,
                     confidentialClientAuthCode.RedirectUri,

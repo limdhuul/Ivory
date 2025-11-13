@@ -2,7 +2,7 @@
 
 namespace Ivory.Domain;
 
-public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore clientStore, Func<DateTime> timeProvider)
+public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore clientStore, TimeProvider timeProvider)
 {
     private static int DefaultTimeToLiveInMinutes => 10;
 
@@ -74,9 +74,9 @@ public class TokenAuthority(IAuthorizationCodeStore authCodeStore, IClientStore 
 
     private static AuthorizationCodeGrantResult.GrantError Error(string code, string description) => new(code, description);
 
-    private static bool IsExpired(AuthorizationCode code, Func<DateTime> timeProvider)
+    private static bool IsExpired(AuthorizationCode code, TimeProvider timeProvider)
     {
-        return timeProvider() > code.CreatedAt.AddMinutes(DefaultTimeToLiveInMinutes);
+        return timeProvider.GetUtcNow() > code.CreatedAt.AddMinutes(DefaultTimeToLiveInMinutes);
     }
 }
 
